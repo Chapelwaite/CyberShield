@@ -1,0 +1,117 @@
+// CyberShield database schema
+// PostgreSQL + Prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum SubmissionStatus {
+  ALLOWED
+  SUSPICIOUS
+  BLOCKED
+}
+
+enum BlockType {
+  IP
+  EMAIL
+  PHONE
+  WORD
+}
+
+enum AllowType {
+  IP
+  EMAIL
+  PHONE
+}
+
+model User {
+  id           String   @id @default(cuid())
+  fullName     String
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  forms      ProtectedForm[]
+  blockItems BlockItem[]
+  allowItems AllowItem[]
+
+  @@map("users")
+}
+
+model ProtectedForm {
+  id          String   @id @default(cuid())
+  userId      String
+  name        String
+  websiteUrl  String
+  description String?
+  apiKey      String   @unique
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  submissions Submission[]
+
+  @@index([userId])
+  @@map("protected_forms")
+}
+
+model Submission {
+  id        String           @id @default(cuid())
+  formId    String
+  ipAddress String
+  userAgent String?
+  name      String?
+  email     String?
+  phone     String?
+  message   String?
+  rawPayload Json
+  spamScore Int              @default(0)
+  status    SubmissionStatus @default(ALLOWED)
+  reasons   String[]
+  createdAt DateTime         @default(now())
+
+  form ProtectedForm @relation(fields: [formId], references: [id], onDelete: Cascade)
+
+  @@index([formId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([ipAddress])
+  @@map("submissions")
+}
+
+model BlockItem {
+  id        String    @id @default(cuid())
+  userId    String
+  type      BlockType
+  value     String
+  reason    String?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, type, value])
+  @@index([userId])
+  @@map("block_items")
+}
+
+model AllowItem {
+  id        String    @id @default(cuid())
+  userId    String
+  type      AllowType
+  value     String
+  reason    String?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, type, value])
+  @@index([userId])
+  @@map("allow_items")
+}
